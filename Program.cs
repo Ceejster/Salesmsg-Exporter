@@ -13,6 +13,20 @@ namespace SalesmessageExporter
                 return;
             }
 
+            Console.WriteLine("=== Salesmessage Export Tool ===");
+            Console.WriteLine("Select mode:");
+            Console.WriteLine("1. Salesmessage");
+            Console.WriteLine("2. Twilio");
+            Console.Write("> ");
+
+            string modeChoice = (Console.ReadLine() ?? "").Trim();
+
+            if (modeChoice == "2")
+            {
+                await RunTwilioModeAsync();
+                return;
+            }
+
             var menuService = new MenuService();
 
             var (apiService, exportService) =
@@ -240,6 +254,93 @@ namespace SalesmessageExporter
                         }
                 }
             }
+        }
+
+        static async Task RunTwilioModeAsync()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== Twilio Export ===");
+
+            TwilioApiService? twilioApi = null;
+
+            Console.WriteLine();
+            Console.WriteLine("Enter Twilio Account SID (starts with AC):");
+            Console.Write("> ");
+            string accountSid = (Console.ReadLine() ?? "").Trim();
+
+            while (twilioApi == null)
+            {
+                Console.WriteLine();
+                Console.WriteLine("Enter Auth Token or API Key SID (starts with SK):");
+                Console.Write("> ");
+                string credential = (Console.ReadLine() ?? "").Trim();
+
+                string apiUser;
+                string apiPass;
+
+                if (credential.StartsWith("SK", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Enter API Secret:");
+                    Console.Write("> ");
+                    string secret = (Console.ReadLine() ?? "").Trim();
+                    apiUser = credential; // SK... is the username
+                    apiPass = secret;
+                }
+                else
+                {
+                    apiUser = accountSid; // Auth Token uses Account SID as username
+                    apiPass = credential;
+                }
+
+                Console.Write("Validating credentials...");
+                var candidate = new TwilioApiService(accountSid, apiUser, apiPass);
+                bool valid = await candidate.ValidateAsync();
+
+                if (!valid)
+                {
+                    Console.WriteLine(" Invalid — re-enter your key/token and try again.");
+                    continue;
+                }
+
+                Console.WriteLine(" Valid.");
+                twilioApi = candidate;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Enter Organization Name (used for folder name):");
+            Console.Write("> ");
+            string orgName = (Console.ReadLine() ?? "").Trim();
+
+            // Date range and timezone
+            var menuService = new MenuService();
+            string? fromDate = menuService.GetDateRangeOption();
+            TimeZoneInfo tz = menuService.GetTimezone();
+
+            // Number selection
+            Console.WriteLine();
+            Console.WriteLine("Select numbers to export:");
+            Console.WriteLine("1. All numbers on account");
+            Console.WriteLine("2. Specific numbers");
+            Console.Write("> ");
+
+            List<string>? specificNumbers = null;
+
+            if ((Console.ReadLine() ?? "").Trim() == "2")
+            {
+                Console.WriteLine("Enter numbers in E.164 format, comma-separated (e.g. +15551234567, +15559876543):");
+                Console.Write("> ");
+                string input = Console.ReadLine() ?? "";
+                specificNumbers = input
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(n => n.Trim())
+                    .Where(n => n.StartsWith("+"))
+                    .ToList();
+
+                Console.WriteLine($"Selected: {string.Join(", ", specificNumbers)}");
+            }
+
+            var twilioExport = new TwilioExportService(twilioApi, tz);
+            await twilioExport.ExportAsync(orgName, specificNumbers, fromDate);
         }
 
         static async Task RunDevModeAsync(string[] args)

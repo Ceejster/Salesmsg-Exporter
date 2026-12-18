@@ -136,6 +136,37 @@ namespace SalesmessageExporter.Services
             }
         }
 
+        public TimeZoneInfo GetTimezone()
+        {
+            while (true)
+            {
+                Console.WriteLine();
+                Console.WriteLine("Select org timezone:");
+                Console.WriteLine("1. Eastern  (ET)");
+                Console.WriteLine("2. Central  (CT)");
+                Console.WriteLine("3. Mountain (MT)");
+                Console.WriteLine("4. Pacific  (PT)");
+                Console.Write("> ");
+
+                string tzId = (Console.ReadLine() ?? "").Trim() switch
+                {
+                    "1" => "America/New_York",
+                    "2" => "America/Chicago",
+                    "3" => "America/Denver",
+                    "4" => "America/Los_Angeles",
+                    _   => ""
+                };
+
+                if (string.IsNullOrEmpty(tzId))
+                {
+                    Console.WriteLine("Invalid option. Try again.");
+                    continue;
+                }
+
+                return TimeZoneInfo.FindSystemTimeZoneById(tzId);
+            }
+        }
+
         public List<long> GetConversationIds()
         {
             Console.WriteLine();
